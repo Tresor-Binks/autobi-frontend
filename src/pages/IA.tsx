@@ -139,25 +139,88 @@ export const IA: React.FC = () => {
   // ---- NON CONNECTÉ ----
   if (!isAuthenticated) {
     return (
-      <div className="p-3 sm:p-6 lg:p-8 max-w-5xl mx-auto w-full min-w-0">
-        <div className="relative">
-          <div className="opacity-30 pointer-events-none select-none card bg-base-100 border border-base-300 shadow-sm">
-            <div className="card-body py-12 sm:py-16 text-center">
-              <MessageSquare className="mx-auto mb-4 text-base-content/30" size={48} />
-              <div className="h-6 w-48 max-w-full bg-base-300 rounded mx-auto mb-3" />
-              <div className="h-4 w-64 max-w-full bg-base-200 rounded mx-auto" />
+      <div className="w-full max-w-5xl mx-auto h-full max-h-[calc(100dvh-5rem)] overflow-hidden flex flex-col p-4 sm:p-6 md:p-8">
+        <div className="flex items-center gap-3 mb-4 sm:mb-6 min-w-0 shrink-0">
+          <MessageSquare className="text-base-content/60" size={22} />
+          <h1 className="text-lg sm:text-xl font-bold leading-tight">Assistant IA</h1>
+        </div>
+
+        {/* Aperçu de l'assistant IA flouté + invitation à se connecter */}
+        <div className="relative h-72 min-h-72 max-h-72 flex-none overflow-hidden rounded-xl">
+          <div className="h-full overflow-hidden space-y-4 blur-sm opacity-50 pointer-events-none select-none" aria-hidden="true">
+            <div className="alert border border-info/30 bg-info/5 items-start">
+              <Sparkles className="text-info flex-shrink-0" size={20} />
+              <div className="min-w-0">
+                <h3 className="font-semibold">Assistant IA</h3>
+                <p className="text-sm">
+                  Sélectionnez une analyse pour poser des questions sur vos données.
+                  L'IA répondra en se basant sur les données de cette analyse.
+                </p>
+              </div>
+            </div>
+
+            <div className="card bg-base-100 border border-base-300 shadow-sm">
+              <div className="card-body p-4 sm:p-6">
+                <h2 className="text-lg font-semibold mb-4">Choisissez une analyse</h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {[
+                    { name: 'ventes_2024.xlsx', date: '15 janvier 2025' },
+                    { name: 'rapport_mensuel.xlsx', date: '8 janvier 2025' },
+                  ].map((item, index) => (
+                    <div key={index} className="p-3 sm:p-4 border-2 border-base-300 rounded-lg min-w-0">
+                      <div className="flex items-start gap-3 min-w-0">
+                        <FileSpreadsheet className="text-success flex-shrink-0 mt-1" size={22} />
+                        <div className="min-w-0">
+                          <h3 className="font-semibold break-words">{item.name}</h3>
+                          <p className="text-xs text-base-content/50 flex items-center gap-1 mt-1">
+                            <Clock size={10} />{item.date}
+                          </p>
+                          <span className="badge badge-success badge-sm mt-2">
+                            <CheckCircle2 size={10} />Terminée
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="card bg-base-100 border border-base-300 shadow-sm overflow-hidden">
+              <div className="card-body p-4 sm:p-6 space-y-4">
+                <div className="flex justify-end">
+                  <div className="bg-success text-success-content rounded-xl p-3 max-w-[80%] text-sm">
+                    Résume les principaux insights de cette analyse.
+                  </div>
+                </div>
+                <div className="flex justify-start">
+                  <div className="bg-base-200 rounded-xl p-3 max-w-[85%] text-sm">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Sparkles size={14} className="text-success" />
+                      <span className="text-xs font-semibold text-success">Assistant IA</span>
+                    </div>
+                    Je peux vous aider à comprendre les tendances, les indicateurs et les résultats de votre analyse.
+                  </div>
+                </div>
+                <div className="flex gap-2 border-t border-base-300 pt-4">
+                  <div className="input input-bordered flex-1 text-base-content/40">Posez votre question...</div>
+                  <div className="btn btn-success"><Send size={18} /></div>
+                </div>
+              </div>
             </div>
           </div>
-          <div className="absolute inset-0 flex flex-col items-center justify-center rounded-lg bg-base-100/80 backdrop-blur-sm p-3">
-            <div className="text-center space-y-4 p-4 sm:p-8 max-w-full">
-              <div className="inline-flex items-center justify-center w-16 h-16 bg-success/10 rounded-full mb-2">
-                <LogIn className="text-success" size={32} />
+
+          {/* Carte de connexion, comme sur History.tsx */}
+          <div className="absolute inset-0 flex items-center justify-center p-2 sm:p-4 bg-base-100/25 backdrop-blur-[2px]">
+            <div className="bg-base-100 border border-base-300 rounded-2xl shadow-lg p-5 sm:p-8 text-center max-w-sm w-full mx-2 sm:mx-4">
+              <div className="inline-flex items-center justify-center w-14 h-14 bg-success/10 rounded-full mb-4">
+                <LogIn className="text-success" size={28} />
               </div>
-              <h3 className="text-xl font-bold">Connexion requise</h3>
-              <p className="text-base-content/70 max-w-xs mx-auto">
-                Connectez-vous pour accéder à l'assistant IA.
+              <h3 className="text-lg sm:text-xl font-bold mb-2">Connexion requise</h3>
+              <p className="text-base-content/60 text-sm mb-5">
+                Connectez-vous pour accéder à l'assistant IA et poser des questions sur vos analyses.
               </p>
-              <button onClick={onRequestAuth} className="btn btn-success w-full sm:w-auto">
+              <button onClick={onRequestAuth} className="btn btn-success w-full">
                 <LogIn size={18} />Se connecter
               </button>
             </div>
