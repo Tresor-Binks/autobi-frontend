@@ -173,18 +173,31 @@ function buildChartJsData(chart: ChartItem) {
   };
 }
 
-function buildChartOptions(chart: ChartItem) {
+function getDashboardThemeColors() {
+  const probe = document.createElement('span');
+  probe.className = 'text-base-content';
+  probe.style.position = 'absolute';
+  probe.style.visibility = 'hidden';
+  document.body.appendChild(probe);
+  const text = getComputedStyle(probe).color;
+  probe.className = 'bg-base-300';
+  const border = getComputedStyle(probe).backgroundColor;
+  probe.remove();
+  return { text, border };
+}
+
+function buildChartOptions(chart: ChartItem, themeColors: { text: string; border: string }) {
   const opts = chart.options || {};
   return {
     responsive: true, maintainAspectRatio: false, animation: { duration: 700 },
     plugins: {
-      legend: { display: opts.show_legend !== false, position: 'bottom' as const, labels: { padding: 14, font: { size: 11 }, boxWidth: 12 } },
+      legend: { display: opts.show_legend !== false, position: 'bottom' as const, labels: { padding: 14, color: themeColors.text, font: { size: 11 }, boxWidth: 12 } },
       tooltip: { backgroundColor: 'rgba(15,23,42,0.92)', titleFont: { size: 12 }, bodyFont: { size: 11 }, padding: 10, cornerRadius: 6,
         callbacks: { label: (ctx: any) => { const val = ctx.parsed?.y ?? ctx.parsed; return ` ${ctx.dataset.label}: ${formatNumber(typeof val === 'object' ? val?.y : val)}`; } } },
     },
     scales: {
-      x: { stacked: opts.stacked || false, grid: { color: 'rgba(0,0,0,0.04)' }, ticks: { font: { size: 10 }, maxRotation: 45, autoSkip: true, maxTicksLimit: 12, ...(chart.type !== 'scatter' ? { callback: function (this: any, value: any) { const l = String(this.getLabelForValue(value)); return l.length > 16 ? l.slice(0, 15) + '…' : l; } } : {}) }, title: opts.x_label ? { display: true, text: opts.x_label, font: { size: 11 }, color: '#9ca3af' } : undefined },
-      y: { stacked: opts.stacked || false, grid: { color: 'rgba(0,0,0,0.06)' }, ticks: { font: { size: 10 }, callback: (v: any) => formatNumber(v) }, title: opts.y_label ? { display: true, text: opts.y_label, font: { size: 11 }, color: '#9ca3af' } : undefined },
+      x: { stacked: opts.stacked || false, grid: { color: themeColors.border }, ticks: { color: themeColors.text, font: { size: 10 }, maxRotation: 45, autoSkip: true, maxTicksLimit: 12, ...(chart.type !== 'scatter' ? { callback: function (this: any, value: any) { const l = String(this.getLabelForValue(value)); return l.length > 16 ? l.slice(0, 15) + '…' : l; } } : {}) }, title: opts.x_label ? { display: true, text: opts.x_label, font: { size: 11 }, color: themeColors.text } : undefined },
+      y: { stacked: opts.stacked || false, grid: { color: themeColors.border }, ticks: { color: themeColors.text, font: { size: 10 }, callback: (v: any) => formatNumber(v) }, title: opts.y_label ? { display: true, text: opts.y_label, font: { size: 11 }, color: themeColors.text } : undefined },
     },
   };
 }
@@ -441,7 +454,7 @@ async function exportToPPTX(analysis: any, fileName: string) {
 // ============================================================================
 
 function KpiIcon({ icon }: { icon?: string }) {
-  const cls = 'text-emerald-600'; const sz = 20;
+  const cls = 'text-success'; const sz = 20;
   switch (icon) {
     case 'euro': return <Euro size={sz} className={cls} />;
     case 'percent': return <Percent size={sz} className={cls} />;
@@ -460,15 +473,15 @@ const KpiCard: React.FC<{ kpi: KPI }> = ({ kpi }) => {
   const trend = kpi.trend === 'up' || kpi.trend === 'down' || kpi.trend === 'stable' ? kpi.trend : null;
   const tr = splitTrend(kpi.trend_value);
   const trendCfg = trend === 'up'
-    ? { cls: 'bg-emerald-50 text-emerald-700 border-emerald-200', Icon: TrendingUp, label: 'Hausse' }
+    ? { cls: 'bg-success/10 text-success border-success/30', Icon: TrendingUp, label: 'Hausse' }
     : trend === 'down'
       ? { cls: 'bg-rose-50 text-rose-700 border-rose-200', Icon: TrendingDown, label: 'Baisse' }
-      : { cls: 'bg-gray-50 text-gray-600 border-gray-200', Icon: Minus, label: 'Stable' };
+      : { cls: 'bg-base-200 text-base-content/70 border-base-300', Icon: Minus, label: 'Stable' };
   const TrendIcon = trendCfg.Icon;
   return (
-    <div className="bg-white border border-gray-200 rounded-xl p-4 sm:p-5 shadow-sm hover:shadow-md transition-shadow min-w-0 flex flex-col">
+    <div className="bg-base-100 border border-base-300 rounded-xl p-4 sm:p-5 shadow-sm hover:shadow-md transition-shadow min-w-0 flex flex-col">
       <div className="flex items-start justify-between gap-2 mb-3">
-        <div className="p-2 bg-emerald-50 rounded-lg shrink-0"><KpiIcon icon={kpi.icon} /></div>
+        <div className="p-2 bg-success/10 rounded-lg shrink-0"><KpiIcon icon={kpi.icon} /></div>
         {trend && (
           <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full border min-w-0 max-w-[75%] ${trendCfg.cls}`} title={kpi.trend_value || trendCfg.label}>
             <TrendIcon size={12} className="shrink-0" />
@@ -476,26 +489,34 @@ const KpiCard: React.FC<{ kpi: KPI }> = ({ kpi }) => {
           </span>
         )}
       </div>
-      <p className="text-xs text-gray-400 font-medium uppercase tracking-wide mb-1 break-words">{kpi.label}</p>
-      <p className="text-xl sm:text-2xl font-bold text-gray-900 leading-tight break-words">
+      <p className="text-xs text-base-content/50 font-medium uppercase tracking-wide mb-1 break-words">{kpi.label}</p>
+      <p className="text-xl sm:text-2xl font-bold text-base-content leading-tight break-words">
         {kpi.value}
         {kpi.unit && !String(kpi.value).toLowerCase().includes(String(kpi.unit).toLowerCase()) && (
-          <span className="text-sm font-normal text-gray-400 ml-1">{kpi.unit}</span>
+          <span className="text-sm font-normal text-base-content/50 ml-1">{kpi.unit}</span>
         )}
       </p>
-      {trend && tr.period && <p className="text-[11px] text-gray-400 mt-1 break-words">sur {tr.period}</p>}
-      {kpi.description && <p className="text-xs text-gray-500 mt-2 leading-relaxed break-words">{kpi.description}</p>}
+      {trend && tr.period && <p className="text-[11px] text-base-content/50 mt-1 break-words">sur {tr.period}</p>}
+      {kpi.description && <p className="text-xs text-base-content/60 mt-2 leading-relaxed break-words">{kpi.description}</p>}
     </div>
   );
 };
 
 const ChartCard: React.FC<{ chart: ChartItem }> = ({ chart }) => {
   const [showDetail, setShowDetail] = useState(false);
+  const [themeColors, setThemeColors] = useState(() => ({ text: '#334155', border: 'rgba(148,163,184,0.25)' }));
+  useEffect(() => {
+    const updateThemeColors = () => setThemeColors(getDashboardThemeColors());
+    updateThemeColors();
+    const observer = new MutationObserver(updateThemeColors);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
+    return () => observer.disconnect();
+  }, []);
   const chartData = buildChartJsData(chart);
-  const chartOpts = buildChartOptions(chart);
+  const chartOpts = buildChartOptions(chart, themeColors);
   if (!chartData) return (
-    <div className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6 shadow-sm flex items-center justify-center h-64 sm:h-80 min-w-0">
-      <p className="text-gray-400 text-sm">Données insuffisantes pour ce graphique</p>
+    <div className="bg-base-100 border border-base-300 rounded-xl p-4 sm:p-6 shadow-sm flex items-center justify-center h-64 sm:h-80 min-w-0">
+      <p className="text-base-content/50 text-sm">Données insuffisantes pour ce graphique</p>
     </div>
   );
   const getTypeIcon = () => {
@@ -506,17 +527,17 @@ const ChartCard: React.FC<{ chart: ChartItem }> = ({ chart }) => {
       default: return <BarChart3 size={14} className="text-amber-500" />;
     }
   };
-  const pieDoughnutOpts = { responsive: true, maintainAspectRatio: false, animation: { duration: 700 }, onResize: (context: any, size: any) => { context.options.plugins.legend.position = size.width < 420 ? 'bottom' : 'right'; }, plugins: { legend: { position: 'right' as const, labels: { padding: 10, font: { size: 10 }, boxWidth: 10 } }, tooltip: chartOpts.plugins.tooltip } };
+  const pieDoughnutOpts = { responsive: true, maintainAspectRatio: false, animation: { duration: 700 }, onResize: (context: any, size: any) => { context.options.plugins.legend.position = size.width < 420 ? 'bottom' : 'right'; }, plugins: { legend: { position: 'right' as const, labels: { padding: 10, color: themeColors.text, font: { size: 10 }, boxWidth: 10 } }, tooltip: chartOpts.plugins.tooltip } };
   const scatterOpts = { ...chartOpts, plugins: { ...chartOpts.plugins, tooltip: { ...chartOpts.plugins.tooltip, mode: 'point' as const, intersect: true } } };
   return (
-    <div data-chart-id={chart.id} className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden hover:shadow-md transition-shadow min-w-0 w-full">
+    <div data-chart-id={chart.id} className="bg-base-100 border border-base-300 rounded-xl shadow-sm overflow-hidden hover:shadow-md transition-shadow min-w-0 w-full">
       <div className="px-4 sm:px-5 pt-4 sm:pt-5 pb-3 min-w-0">
         <div className="flex flex-wrap items-center gap-2 mb-1 min-w-0">
           {getTypeIcon()}
-          <h3 className="font-semibold text-sm text-gray-800 flex-1 min-w-0 break-words">{chart.title}</h3>
-          <span className="hidden sm:inline text-xs text-gray-300 uppercase tracking-widest shrink-0">{chart.type}</span>
+          <h3 className="font-semibold text-sm text-base-content flex-1 min-w-0 break-words">{chart.title}</h3>
+          <span className="hidden sm:inline text-xs text-base-content/40 uppercase tracking-widest shrink-0">{chart.type}</span>
         </div>
-        {chart.insight && <p className="text-xs text-emerald-600 font-medium bg-emerald-50 px-2.5 py-1 rounded-lg inline-block mt-1 max-w-full break-words">✦ {chart.insight}</p>}
+        {chart.insight && <p className="text-xs text-success font-medium bg-success/10 px-2.5 py-1 rounded-lg inline-block mt-1 max-w-full break-words">✦ {chart.insight}</p>}
       </div>
       <div className="px-2 sm:px-4 pb-2 w-full min-w-0 relative h-64 sm:h-72">
         {chart.type === 'bar' && <Bar data={chartData} options={chartOpts as any} />}
@@ -526,12 +547,12 @@ const ChartCard: React.FC<{ chart: ChartItem }> = ({ chart }) => {
         {chart.type === 'scatter' && <ScatterChart data={chartData} options={scatterOpts as any} />}
       </div>
       {chart.description && (
-        <div className="border-t border-gray-100">
-          <button onClick={() => setShowDetail(!showDetail)} className="w-full flex items-center justify-between px-5 py-2.5 text-xs text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-colors">
+        <div className="border-t border-base-300">
+          <button onClick={() => setShowDetail(!showDetail)} className="w-full flex items-center justify-between px-5 py-2.5 text-xs text-base-content/50 hover:text-base-content/70 hover:bg-base-200 transition-colors">
             <span className="flex items-center gap-1.5"><Zap size={11} className="text-emerald-500" />Analyse détaillée</span>
             {showDetail ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
           </button>
-          {showDetail && <div className="px-4 sm:px-5 pb-4 text-sm text-gray-500 leading-relaxed border-t border-gray-50 pt-3 break-words">{chart.description}</div>}
+          {showDetail && <div className="px-4 sm:px-5 pb-4 text-sm text-base-content/60 leading-relaxed border-t border-base-300 pt-3 break-words">{chart.description}</div>}
         </div>
       )}
     </div>
@@ -539,26 +560,26 @@ const ChartCard: React.FC<{ chart: ChartItem }> = ({ chart }) => {
 };
 
 const InsightCard: React.FC<{ insight: InsightItem; index: number }> = ({ insight, index }) => {
-  const colors = ['border-l-emerald-400 bg-emerald-50/40','border-l-blue-400 bg-blue-50/40','border-l-amber-400 bg-amber-50/40','border-l-violet-400 bg-violet-50/40','border-l-rose-400 bg-rose-50/40','border-l-teal-400 bg-teal-50/40'];
+  const colors = ['border-l-emerald-400 bg-base-100','border-l-blue-400 bg-base-100','border-l-amber-400 bg-base-100','border-l-violet-400 bg-base-100','border-l-rose-400 bg-base-100','border-l-teal-400 bg-base-100'];
   const dotColors = ['bg-emerald-400','bg-blue-400','bg-amber-400','bg-violet-400','bg-rose-400','bg-teal-400'];
   return (
     <div className={`border-l-4 rounded-r-xl p-3 sm:p-4 min-w-0 break-words ${colors[index % colors.length]}`}>
       <div className="flex items-start gap-2 mb-2">
         <div className={`w-2 h-2 rounded-full mt-1.5 flex-shrink-0 ${dotColors[index % dotColors.length]}`} />
-        <h4 className="font-semibold text-sm text-gray-800">{insight.title}</h4>
+        <h4 className="font-semibold text-sm text-base-content">{insight.title}</h4>
       </div>
-      {insight.value && <p className={`text-base font-bold ml-4 mb-1 break-words ${isInsufficient(insight.value) ? 'text-amber-600' : 'text-gray-900'}`}>{insight.value}</p>}
-      {insight.description && <p className="text-xs text-gray-500 ml-4 leading-relaxed">{insight.description}</p>}
+      {insight.value && <p className={`text-base font-bold ml-4 mb-1 break-words ${isInsufficient(insight.value) ? 'text-amber-600' : 'text-base-content'}`}>{insight.value}</p>}
+      {insight.description && <p className="text-xs text-base-content/60 ml-4 leading-relaxed">{insight.description}</p>}
       {insight.interpretation && (() => {
         const parts = parseInterpretation(insight.interpretation);
         return (
-          <div className="mt-3 ml-4 pt-2 border-t border-white/60 space-y-1.5">
+          <div className="mt-3 ml-4 pt-2 border-t border-base-300 space-y-1.5">
             {parts ? parts.map((p, i) => (
-              <p key={i} className="text-xs text-gray-600 leading-relaxed break-words">
-                {p.label && <span className={`font-semibold ${p.label === 'Action' ? 'text-emerald-700' : 'text-gray-500'}`}>{p.label} : </span>}
+              <p key={i} className="text-xs text-base-content/70 leading-relaxed break-words">
+                {p.label && <span className={`font-semibold ${p.label === 'Action' ? 'text-success' : 'text-base-content/60'}`}>{p.label} : </span>}
                 {p.body}
               </p>
-            )) : <p className="text-xs text-gray-500 italic break-words">→ {insight.interpretation}</p>}
+            )) : <p className="text-xs text-base-content/60 italic break-words">→ {insight.interpretation}</p>}
           </div>
         );
       })()}
@@ -577,16 +598,16 @@ const ReportContent: React.FC<{ analysis: any }> = ({ analysis }) => {
   const metadata = analysis.metadata || {};
   const fileName = analysis.file_name?.replace(/\.[^/.]+$/, '') || 'Analyse';
   return (
-    <div className="bg-gray-50 min-h-screen p-3 sm:p-4 md:p-6 space-y-4 sm:space-y-5 min-w-0 w-full overflow-x-hidden max-w-6xl mx-auto">
-      <div className="bg-white border border-gray-200 rounded-xl p-4 sm:p-5 shadow-sm min-w-0">
+    <div className="bg-base-200/50 min-h-screen p-3 sm:p-4 md:p-6 space-y-4 sm:space-y-5 min-w-0 w-full overflow-x-hidden max-w-6xl mx-auto">
+      <div className="bg-base-100 border border-base-300 rounded-xl p-4 sm:p-5 shadow-sm min-w-0">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 min-w-0">
           <div>
-            <h2 className="text-lg sm:text-xl font-bold text-gray-900 break-words">{summaryObj.title || fileName}</h2>
-            <p className="text-sm text-gray-400 mt-1">{(metadata.row_count || 0).toLocaleString('fr-FR')} lignes · {metadata.column_count || 0} colonnes · {new Date(analysis.created_at || Date.now()).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}</p>
+            <h2 className="text-lg sm:text-xl font-bold text-base-content break-words">{summaryObj.title || fileName}</h2>
+            <p className="text-sm text-base-content/50 mt-1">{(metadata.row_count || 0).toLocaleString('fr-FR')} lignes · {metadata.column_count || 0} colonnes · {new Date(analysis.created_at || Date.now()).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}</p>
           </div>
-          <span className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200 self-start shrink-0"><Zap size={11} /> Analysé par l'IA</span>
+          <span className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-success/10 text-success border border-success/30 self-start shrink-0"><Zap size={11} /> Analysé par l'IA</span>
         </div>
-        {summaryObj.description && <p className="text-sm text-gray-600 leading-relaxed mt-4 pt-4 border-t border-gray-100">{summaryObj.description}</p>}
+        {summaryObj.description && <p className="text-sm text-base-content/70 leading-relaxed mt-4 pt-4 border-t border-base-300">{summaryObj.description}</p>}
         {summaryObj.key_takeaways && summaryObj.key_takeaways.length > 0 && (
           <div className="mt-4 space-y-1.5">
             {summaryObj.key_takeaways.map((t, i) => {
@@ -594,9 +615,9 @@ const ReportContent: React.FC<{ analysis: any }> = ({ analysis }) => {
               return (
                 <div key={i} className="flex items-start gap-2">
                   <span className="text-emerald-500 font-bold text-xs mt-1">✦</span>
-                  <p className="text-sm text-gray-600 break-words min-w-0">
-                    <span className="font-semibold text-gray-800">{tk.fact}</span>
-                    {tk.action && <span className="block sm:inline text-emerald-700"> → {tk.action}</span>}
+                  <p className="text-sm text-base-content/70 break-words min-w-0">
+                    <span className="font-semibold text-base-content">{tk.fact}</span>
+                    {tk.action && <span className="block sm:inline text-success"> → {tk.action}</span>}
                   </p>
                 </div>
               );
@@ -606,7 +627,7 @@ const ReportContent: React.FC<{ analysis: any }> = ({ analysis }) => {
       </div>
       {kpis.length > 0 && (
         <div>
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-3">Indicateurs clés</p>
+          <p className="text-xs font-semibold text-base-content/50 uppercase tracking-widest mb-3">Indicateurs clés</p>
           <div className={`grid gap-4 ${kpis.length === 1 ? 'grid-cols-1' : kpis.length === 2 ? 'grid-cols-1 sm:grid-cols-2' : kpis.length === 4 ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'}`}>
             {kpis.map(kpi => <KpiCard key={kpi.id} kpi={kpi} />)}
           </div>
@@ -614,7 +635,7 @@ const ReportContent: React.FC<{ analysis: any }> = ({ analysis }) => {
       )}
       {charts.length > 0 && (
         <div>
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-3">Visualisations ({charts.length})</p>
+          <p className="text-xs font-semibold text-base-content/50 uppercase tracking-widest mb-3">Visualisations ({charts.length})</p>
           <div className={`grid gap-4 sm:gap-5 min-w-0 ${charts.length === 1 ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-2'}`}>
             {charts.map(chart => <ChartCard key={chart.id} chart={chart} />)}
           </div>
@@ -622,13 +643,13 @@ const ReportContent: React.FC<{ analysis: any }> = ({ analysis }) => {
       )}
       {insights.length > 0 && (
         <div>
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-3">Insights détaillés</p>
+          <p className="text-xs font-semibold text-base-content/50 uppercase tracking-widest mb-3">Insights détaillés</p>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {insights.map((ins, i) => <InsightCard key={ins.id || i} insight={ins} index={i} />)}
           </div>
         </div>
       )}
-      <div className="bg-white border border-gray-200 rounded-xl px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:flex-wrap sm:justify-between gap-2 text-xs text-gray-300 min-w-0 break-words">
+      <div className="bg-base-100 border border-base-300 rounded-xl px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:flex-wrap sm:justify-between gap-2 text-xs text-base-content/40 min-w-0 break-words">
         <span>AutoBI · {analysis.file_name}</span>
         <span>Analyse #{analysis.analysis_id} · {analysis.tokens_consumed || 0} jeton(s)</span>
         <span className="text-green-700">L'IA d'autoBI peut faire des erreurs, une vérification peut etre nécéssaire</span>
@@ -824,17 +845,17 @@ export const Dashboard: React.FC = () => {
   };
 
   if (isLoading) return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-      <div className="text-center"><Loader className="animate-spin mx-auto mb-4 text-emerald-500" size={40} /><p className="text-gray-400 text-sm">Chargement du dashboard...</p></div>
+    <div className="min-h-screen bg-base-200/50 flex items-center justify-center">
+      <div className="text-center"><Loader className="animate-spin mx-auto mb-4 text-emerald-500" size={40} /><p className="text-base-content/50 text-sm">Chargement du dashboard...</p></div>
     </div>
   );
 
   if (error || !analysis) return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-      <div className="bg-white border border-gray-200 rounded-xl shadow-sm max-w-md w-full p-8 text-center">
+    <div className="min-h-screen bg-base-200/50 flex items-center justify-center">
+      <div className="bg-base-100 border border-base-300 rounded-xl shadow-sm max-w-md w-full p-8 text-center">
         <AlertCircle className="mx-auto mb-4 text-red-400" size={40} />
-        <h3 className="font-semibold mb-2 text-gray-800">Analyse introuvable</h3>
-        <p className="text-gray-400 mb-4 text-sm">{error}</p>
+        <h3 className="font-semibold mb-2 text-base-content">Analyse introuvable</h3>
+        <p className="text-base-content/50 mb-4 text-sm">{error}</p>
         <button onClick={() => navigate('/history')} className="btn btn-outline btn-sm gap-2"><ArrowLeft size={16} /> Historique</button>
       </div>
     </div>
@@ -844,26 +865,26 @@ export const Dashboard: React.FC = () => {
   const summaryObj: ReportSummary = analysis.summary || {};
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-base-200/50">
       <style dangerouslySetInnerHTML={{ __html: `
         @media print {
           .no-print { display: none !important; }
           body { background: white !important; }
-          .bg-gray-50 { background: white !important; }
+          [class~="bg-base-200/50"] { background: white !important; }
           @page { margin: 10mm; size: A4; }
         }
       ` }} />
       {/* NAVBAR */}
-      <div className="no-print bg-white border-b border-gray-200 px-3 sm:px-6 py-3 sticky top-0 z-20 shadow-sm">
+      <div className="no-print bg-base-100 border-b border-base-300 px-3 sm:px-6 py-3 sticky top-0 z-20 shadow-sm">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 min-w-0">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-wrap">
             <button onClick={() => navigate('/history')} className="btn btn-ghost btn-sm gap-2 min-h-10"><ArrowLeft size={16} /> Historique</button>
-            <div className="h-5 w-px bg-gray-200" />
+            <div className="h-5 w-px bg-base-300" />
             <div>
-              <h1 className="text-sm sm:text-base font-bold text-gray-900 leading-tight break-words">{summaryObj.title || fileName}</h1>
-              <p className="text-xs text-gray-400">{(metadata.row_count || 0).toLocaleString('fr-FR')} lignes · {metadata.column_count || 0} colonnes</p>
+              <h1 className="text-sm sm:text-base font-bold text-base-content leading-tight break-words">{summaryObj.title || fileName}</h1>
+              <p className="text-xs text-base-content/50">{(metadata.row_count || 0).toLocaleString('fr-FR')} lignes · {metadata.column_count || 0} colonnes</p>
             </div>
-            <span className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200"><Zap size={10} /> IA</span>
+            <span className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-success/10 text-success border border-success/30"><Zap size={10} /> IA</span>
           </div>
           <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto sm:justify-end">
             <button onClick={() => { loadAnalysis(); refreshUser(); }} className="btn btn-ghost btn-sm min-h-10" title="Rafraîchir"><RefreshCw size={15} /></button>
